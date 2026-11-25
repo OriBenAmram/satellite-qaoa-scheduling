@@ -1,0 +1,10 @@
+stages:
+  - verify
+
+pipeline-check:
+  stage: verify
+  image: python:3.12-slim
+  script:
+    - python --version
+    - pip install -r requirements.txt --quiet
+    - python -c "import qiskit, qiskit_aer, scipy, numpy, matplotlib; print('All packages OK')"
