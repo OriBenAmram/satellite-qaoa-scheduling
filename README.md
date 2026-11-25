@@ -1,5 +1,7 @@
 # Satellite Scheduling with QAOA
 
+### Solving a satellite task-scheduling problem with the Quantum Approximate Optimization Algorithm (QAOA) on IBM Quantum hardware
+
 ![Satellite Scheduling](assets/satellite-banner.png)
 
 Created by Yael Hozez and Ori Ben Amram. Our goal is to learn to work with several new tools (Kubernetes, GitLab CI, Docker and more), together with the Python libraries we want to master (Qiskit, NumPy, SciPy, OR-Tools). We are both physics students with a strong mathematical background, and we chose a topic that gets us hands-on with quantum computing and rests on solid mathematics.
