@@ -7,4 +7,4 @@ pipeline-check:
   script:
     - python --version
     - pip install -r requirements.txt --quiet
-    - python -c "import qiskit, qiskit_aer, scipy, numpy, matplotlib; print('All packages OK')"
+    - python -c "import qiskit, qiskit_aer, scipy, numpy, matplotlib, networkx; print('All packages OK')"

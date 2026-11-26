@@ -3,3 +3,4 @@ qiskit-aer
 scipy
 numpy
 matplotlib
+networkx
