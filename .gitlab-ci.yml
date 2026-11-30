@@ -1,5 +1,6 @@
 stages:
   - verify
+  - test
 
 pipeline-check:
   stage: verify
@@ -8,3 +9,10 @@ pipeline-check:
     - python --version
     - pip install -r requirements.txt --quiet
     - python -c "import qiskit, qiskit_aer, scipy, numpy, matplotlib, networkx; print('All packages OK')"
+
+run-tests:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install -r requirements.txt --quiet
+    - python -m pytest tests/ -v
