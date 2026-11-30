@@ -1,6 +1,6 @@
 stages:
-  - verify
-  - test
+  - verify  # check imports
+  - test    # run pytest
 
 pipeline-check:
   stage: verify
