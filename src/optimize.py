@@ -60,6 +60,7 @@ def run_qaoa_hamiltonian(
     p: int = 1,
     shots: int = 4096,
     seed: int = 0,
+    x0: np.ndarray = None,
 ) -> dict:
     """
     Optimize QAOA angles for an arbitrary cost Hamiltonian, then sample.
@@ -70,6 +71,9 @@ def run_qaoa_hamiltonian(
     Returns the same dict as run_qaoa:
       optimal_params, expectation_value, counts, top_bitstring.
     """
+    if x0 is None:
+        x0 = np.full(2 * p, 0.5)
+
     qc = build_qaoa_circuit_from_hamiltonian(H, p)
     estimator = StatevectorEstimator()
 
@@ -81,7 +85,7 @@ def run_qaoa_hamiltonian(
 
     opt = minimize(
         cost,
-        x0=np.full(2 * p, 0.5),
+        x0=x0,
         method="COBYLA",
         options={"maxiter": 1000},
     )
