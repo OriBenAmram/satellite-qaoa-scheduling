@@ -1,10 +1,25 @@
 import numpy as np
 from scipy.optimize import minimize
 from qiskit.primitives import StatevectorEstimator, StatevectorSampler
-from qiskit.quantum_info import SparsePauliOp
+from qiskit.quantum_info import SparsePauliOp, Statevector
 
 from hamiltonian import cost_hamiltonian
 from qaoa_circuit import build_qaoa_circuit, build_qaoa_circuit_from_hamiltonian
+
+
+def exact_probabilities(qc, params) -> np.ndarray:
+    """
+    Exact measurement probabilities of the QAOA state, with no shot noise.
+
+    Binds the angles into the (measurement-free) circuit, computes the final
+    statevector |psi>, and returns |<x|psi>|^2 for every basis state x.
+
+    The array has length 2**n. Index k is the basis state whose Qiskit
+    bitstring label is format(k, f"0{n}b"), i.e. qubit 0 is the least
+    significant bit (the rightmost character), the same convention as `counts`.
+    """
+    bound = qc.assign_parameters(params)
+    return Statevector(bound).probabilities()
 
 
 def run_qaoa(G, p: int = 1, shots: int = 4096, seed: int = 0) -> dict:
@@ -69,7 +84,10 @@ def run_qaoa_hamiltonian(
     instead of a graph, so it works for any QUBO-derived Hamiltonian.
 
     Returns the same dict as run_qaoa:
-      optimal_params, expectation_value, counts, top_bitstring.
+      optimal_params, expectation_value, counts, top_bitstring,
+    plus:
+      probabilities      - exact |amplitude|^2 for all 2**n basis states
+                           (see exact_probabilities for the index convention)
     """
     if x0 is None:
         x0 = np.full(2 * p, 0.5)
@@ -92,6 +110,10 @@ def run_qaoa_hamiltonian(
     optimal_params = opt.x
     expectation_value = float(opt.fun)
 
+    # Exact probabilities from the statevector: lets us compute P(feasible)
+    # and P(optimal) precisely instead of estimating them from a few shots.
+    probabilities = exact_probabilities(qc, optimal_params)
+
     qc_meas = qc.copy()
     qc_meas.measure_all()
     sampler = StatevectorSampler(seed=seed)
@@ -104,4 +126,5 @@ def run_qaoa_hamiltonian(
         "expectation_value": expectation_value,
         "counts": counts,
         "top_bitstring": top_bitstring,
+        "probabilities": probabilities,
     }
