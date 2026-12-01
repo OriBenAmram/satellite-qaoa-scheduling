@@ -196,7 +196,8 @@ fast.
 
 - Exact statevector probabilities only, with no shots (as in 2.6).
 - **Linear-ramp initialization** instead of random starts:
-  γ_k = Δ·(k−½)/p and β_k = Δ·(1−(k−½)/p) for layers k = 1..p. This imitates
+  γ_k = Δ·(k−½)/p and β_k = **−**Δ·(1−(k−½)/p) for layers k = 1..p
+  (sign corrected 2026-12-01, see the entry below). This imitates
   an adiabatic schedule, where the cost term grows while the mixer shrinks.
   COBYLA then refines from that start. H is rescaled by its largest
   |coefficient|, so one Δ grid fits every instance.
@@ -220,3 +221,35 @@ fast.
 - **No target numbers are promised.** If the result is not clearly above
   random, that is the result, and we report it with the noisy-simulator and
   exact-simulator values next to it.
+
+---
+
+## 2026-12-01 — Correction: the mixer angle β must be negative
+
+The Stage 3 entry above first wrote the linear ramp with β_k > 0. That is
+wrong for our circuit.
+
+**Why:** the circuit starts in |+…+⟩, which is the lowest-energy state of
+−Σ X_i. An annealing schedule must therefore evolve under −Σ X. Our mixer
+gate is Rx(2β) = exp(−iβX), which is evolution under −X only when β < 0.
+With β > 0 the "anneal" runs towards the **highest**-energy state.
+
+**Measured** (6 qubits, seed 42, plain ramp without the optimizer, Δ = 1):
+
+| p | P(opt), β > 0 | P(opt), β < 0 |
+|---|---|---|
+| 2 | 0.1% | 7.7% |
+| 10 | 0.0% | 17.0% |
+| 20 | 0.0% | 24.7% |
+
+(random guessing: 1/64 ≈ 1.6%)
+
+**Decision:** `linear_ramp_x0` uses β_k = −Δ·(1−s_k). A regression test
+(`test_linear_ramp_anneals_towards_optimum`) fails if the sign is flipped.
+
+**Stage 2 is not affected:** its random starts were drawn from [0, 2π], which
+already covers both signs.
+
+This is the same family of mistake as the Stage 2 cost-sign bug (negating
+the cost function, which made QAOA seek the worst state). Lesson recorded:
+check every sign against a case where the right answer is known.
