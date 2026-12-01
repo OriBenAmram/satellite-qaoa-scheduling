@@ -27,7 +27,7 @@ Quantum gates, Pauli operators, QUBO formulation, Qiskit primitives overview.
 
 ---
 
-## Day 1–2, Stage 2 — Satellite QUBO, 12 qubits  →
+## Day 1–2, Stage 2 — Satellite QUBO, 12 qubits  ✓
 
 | Item | Description | Status |
 |---|---|---|
@@ -36,22 +36,27 @@ Quantum gates, Pauli operators, QUBO formulation, Qiskit primitives overview.
 | 2.3 | Classical optimum: brute-force + OR-Tools CP-SAT agree (reward = 22 for seed=42) | ✓ |
 | 2.4 | QUBO → Ising (SparsePauliOp); QAOA runner accepts pre-built Hamiltonian | ✓ |
 | 2.5 | Tuning sweep p∈{1,2,3}, multi-start (25 starts/p), warm start, penalty sweep, random baseline; results to JSON | ✓ |
-| 2.6 | Exact statevector P(feasible) / P(optimal) instead of shot counts; evaluate seeds {42, 0, 7, 99, 123}, report medians | → |
+| 2.6 | Exact statevector P(feasible) / P(optimal) instead of shot counts; evaluate seeds {42, 0, 7, 99, 123}, report medians | ✓ |
 
-**See `docs/DECISIONS.md` (2026-11-30) for the Stage 2 measurement results and chosen path forward.**
+**See `docs/DECISIONS.md` (2026-11-30 and 2026-12-01) for the Stage 2 measurement results and chosen path forward.**
 
 ---
 
-## Day 2, Stage 3 — Scale-up and hardware run  ○
+## Day 2, Stage 3 — Hardware-sized instance, infrastructure, hardware run  →
 
 | Item | Description | Status |
 |---|---|---|
-| 3.1 | Classical benchmark for 15–20 qubit instance (OR-Tools + brute force where feasible) | ○ |
+| 3.1 | Hardware-sized instance (1 satellite × 6 targets, time-window conflicts) + classical reference (DP, OR-Tools, brute force); linear-ramp QAOA tuning on exact probabilities; size sweep 6/8/10/12 qubits with one chart | ○ |
 | 3.2 | Dockerfile (Python + Qiskit + OR-Tools, deterministic build) | ○ |
 | 3.3 | Docker image build in CI (GitLab container registry) | ○ |
 | 3.4 | Kubernetes Job spec for the QAOA run | ○ |
 | 3.5 | IBM Quantum API key as a protected CI variable (after key rotation) | ○ |
-| 3.6 | Transpile circuit + **one** hardware run at end of day | ○ |
+| 3.6a | Noisy rehearsal: transpile (optimization_level=3) + fake IBM backend, p ∈ {1,2}, 4000 shots; choose p | ○ |
+| 3.6b | **One** hardware run (6 qubits, chosen p, ~4000 shots); success = clearly above random (1/64), pre-registered | ○ |
+
+**Changed 2026-12-01:** the old 3.1 (classical benchmark for 15–20 qubits) is
+replaced by the size sweep in 3.1. The 12-qubit Stage 2 result stays the main
+finding; the 6-qubit instance exists because it is small enough for hardware.
 
 **Note:** The optional constraint-preserving mixer / feasible-state
 initialisation experiment is **not** part of Stage 3. It is an add-on after
