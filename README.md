@@ -5,105 +5,176 @@
 ![Satellite Scheduling](./assets/satellite-banner.png)
 
 Created by Yael Hozez and Ori Ben Amram. We are physics students learning quantum computing
-through a hands-on project. We model a satellite scheduling problem as a QUBO, solve it
-with QAOA (first on a simulator, then once on real IBM Quantum hardware), and benchmark
-every result honestly against exact classical solvers.
+through a hands-on project.
 
 ---
 
-## Stage 2 Results — exact probabilities, five instances (item 2.6)
+## What we set out to do, and what we found
 
-12-qubit satellite QUBO (3 satellites × 4 targets), instance seeds 42, 0, 7, 99, 123.
-P(feas) and P(opt) are **exact**: |amplitude|² summed over the feasible / optimal basis
-states of the final statevector, with no shot noise. For each (seed, p), QAOA is the start with the
-lowest ⟨H⟩ out of 5 random starts, i.e. the one you would pick without knowing the answer.
-Run with `python run_stage2_exact.py` (about 19 minutes).
+Satellites can only photograph a ground target while they pass over it, and they cannot do
+everything at once. Choosing which targets to image is a scheduling problem. We wrote it as a
+**QUBO** (a cost function over yes/no variables), turned that into a quantum Hamiltonian, and
+solved it with **QAOA**, a short parameterized quantum circuit whose angles are tuned by a
+classical optimizer. Every QAOA result is compared against an **exact classical solver** and
+against **random guessing**, so it is clear what the quantum part actually adds.
 
-### Median across the five instances
+**What we found, in plain language:**
 
-| Method | P(feas) | × random | P(opt) | × random |
-|---|---|---|---|---|
-| Random uniform (exact) | 0.146% | 1.00 | 0.024% | 1.00 |
-| QAOA p=1 | 0.424% | 1.65 | 0.017% | 0.71 |
-| QAOA p=2 | 0.382% | 2.42 | 0.043% | 1.78 |
-| QAOA p=3 | 0.371% | 2.17 | 0.053% | 2.19 |
-| Classical OR-Tools | 100% | — | 100% | — |
+- On our first, harder problem (3 satellites × 4 targets, 12 qubits), QAOA was barely better
+  than random guessing. That is our main honest result.
+- On a simpler problem (one satellite, targets with time windows), QAOA with a well-chosen
+  starting point clearly beats random guessing, and its lead grows with problem size.
+- A classical solver gets the exact answer instantly in every case. Nothing here is a quantum
+  advantage. The project measures how QAOA behaves, it does not look for a win.
 
-Brute force and OR-Tools agree on every optimum (22, 20, 23, 28, 26). Each instance has
-one optimal state and 2–14 feasible states out of 4096.
-
-### Interpretation
-
-**QAOA is at most slightly better than random here, and far from classical.**
-
-- The median gain over random is about 2×, but per-instance P(opt) ranges from 0.02× to
-  35× random. Five instances are not enough to call that significant.
-- The best single result, P(opt) = 0.86%, still needs about 116 shots on average to see
-  the optimum once. OR-Tools solves the problem exactly in milliseconds.
-- The optimizer is the bottleneck: for 4 of 5 seeds the best p=3 ⟨H⟩ is *higher* than the
-  best p=2 ⟨H⟩, even though p=3 can represent every p=2 state. COBYLA gets stuck.
-- Lower ⟨H⟩ does not reliably mean higher P(opt) when penalty terms dominate the energy.
-  This supports the hypothesis we had after the shot-based run below.
-
-Full numbers and reasoning: [docs/DECISIONS.md](docs/DECISIONS.md) (2026-12-01).
+Probabilities below are **exact**: computed from the simulated quantum state, not estimated
+from a limited number of measurements. P(opt) is the chance of measuring the best schedule,
+and P(feas) is the chance of measuring any schedule that breaks no rule.
 
 ---
 
-## Stage 2 Results, shot-based (item 2.5, superseded by 2.6)
+## Key results: single-satellite time-window problem (Stage 3, simulator)
 
-Instance: seed=42, 4096 shots. 6 feasible bitstrings out of 4096.  
-Classical optimum: reward = 22 (OR-Tools CP-SAT, exact).
+One satellite passes over n targets. Each target can only be imaged in its own time window and
+is worth a reward. Two targets conflict if their windows overlap or are too close for the
+satellite to turn between them. One qubit per target: 1 = "image it".
 
-### Summary table (25 COBYLA starts per p value)
+We start QAOA from a **linear ramp**, angles that imitate a slow annealing schedule, and let
+the optimizer refine them. The ramp size is chosen by lowest average energy, never by peeking
+at P(opt).
 
-| Method | P(feas) median | P(feas) max | P(opt) median | P(opt) max | Best reward |
+### Tuning on 6 qubits (median of 5 instances)
+
+| Method | P(feas) | P(opt) | P(opt) × random |
+|---|---|---|---|
+| Random guessing | 17.2% | 1.56% | 1.0 |
+| QAOA p=1 | 78.4% | 5.8% | 3.7 |
+| QAOA p=2 | 94.1% | 8.7% | 5.6 |
+| QAOA p=3 | 95.2% | 15.5% | 9.9 |
+| QAOA p=4 | 96.7% | 20.4% | 13.1 |
+| Classical solver (exact) | 100% | 100% | — |
+
+More layers (larger p) help steadily. QAOA almost always lands on a valid schedule, but the
+probability is spread over several good schedules rather than concentrated on the best one.
+
+### Size sweep at fixed depth p=2 (median of 5 instances per size)
+
+| Qubits | QAOA P(opt) | Random P(opt) | × random | QAOA P(feas) | Random P(feas) |
 |---|---|---|---|---|---|
-| Random uniform (avg, n=3) | 0.154% | — | 0.016% | — | 22 |
-| QAOA p=1 (n=25 starts) | 0.073% | 1.245% | 0.000% | 0.366% | 22 |
-| QAOA p=2 (n=25 starts) | 0.122% | 3.589% | 0.000% | 0.806% | 22 |
-| QAOA p=3 (n=25 starts) | 0.195% | 7.764% | 0.024% | 0.391% | 22 |
-| Classical OR-Tools | 100% | — | 100% | — | 22 |
+| 6 | 8.75% | 1.56% | 5.6 | 94.1% | 17.2% |
+| 8 | 5.38% | 0.78% | 7.0 | 91.3% | 11.7% |
+| 10 | 1.73% | 0.098% | 17.7 | 86.1% | 6.3% |
+| 12 | 0.73% | 0.024% | 30.0 | 81.5% | 3.4% |
 
-P(feas) = fraction of shots that satisfy all constraints.  
-P(opt) = fraction of shots that return the optimal reward.
+![P(opt) vs number of qubits](docs/figures/size_sweep.png)
 
-### Interpretation
+### Honest caveats
 
-**Classical OR-Tools is optimal. QAOA shows no advantage on this instance.**
+- **This problem is classically easy.** A textbook dynamic program solves it exactly and
+  instantly. We use it because it is small enough for real hardware, not because QAOA could
+  compete.
+- **The lead over random grows, but P(opt) still decays exponentially.** At p=2 it shrinks
+  about ×0.66 per extra qubit (random: ×0.5), while the classical solver stays at 100%.
+- **The comparison with Stage 2 is not like-for-like.** At 12 qubits this problem gives
+  0.73%, the Stage 2 problem gave 0.043%, but both the problem *and* the initialization
+  (ramp vs random starts) differ, so we cannot say which one made the difference.
+- **The 12-qubit Stage 2 result below remains our main honest finding.**
 
-The median P(feas) across 25 random starting points is at or below random sampling for
-p=1 and p=2 (0.073% and 0.122% vs 0.154% random). With only ~6 feasible states out of
-4096, the counts are 3–8 shots — statistically indistinguishable from random given shot
-noise. The max-of-25 values look larger, but selecting the best of 25 runs inflates the
-estimate.
-
-The classical optimum (reward=22) is also occasionally reached by pure random sampling
-(1 of 3 seeds found it), which further illustrates how low the bar is for P(opt) on this
-instance.
-
-One likely contributing factor (hypothesis, not proven): COBYLA minimizes expected energy
-⟨H⟩, but we measure P(feas) and P(opt). An optimizer that lowers ⟨H⟩ does not
-necessarily concentrate probability mass on feasible or optimal bitstrings, especially
-with only 6 feasible states.
-
-These results come from a single seeded instance (seed=42). Conclusions about QAOA
-performance in general would require many instances.
+**Why is QAOA's success limited here?** See [the explanations at the bottom](#why-is-success-limited).
 
 ---
 
-## Project Log
+## Main finding: 3 satellites × 4 targets (Stage 2, 12 qubits)
 
-| Date | Event |
-|---|---|
-| Nov 30 | Stage 1 complete: QAOA on 4-node Max-Cut, simulator, full test suite, CI green. |
-| Nov 30 | Stage 2 pipeline built: instance → QUBO → Hamiltonian → QAOA → classical comparison. |
-| Dec 1 | Stage 2 full run (25 starts/p, penalty sweep, warm start): QAOA ≈ random. Total runtime 2h49m. |
-| Dec 1 | Decided to switch metrics to exact statevector probabilities (no shot noise, faster). |
-| Dec 1 | Exact probabilities across 5 instances (19 min): QAOA ≈ 2× random in the median, highly variable; Stage 2 closed. |
+Each satellite must image exactly one visible target, no target twice, and some satellite
+pairs may not share a target. Only 2–14 of the 4096 bitstrings are valid schedules. QAOA was
+run from 5 random starts per depth, keeping the start with the lowest average energy.
+
+| Method (median of 5 instances) | P(feas) | P(opt) | P(opt) × random |
+|---|---|---|---|
+| Random guessing | 0.146% | 0.024% | 1.0 |
+| QAOA p=1 | 0.424% | 0.017% | 0.7 |
+| QAOA p=2 | 0.382% | 0.043% | 1.8 |
+| QAOA p=3 | 0.371% | 0.053% | 2.2 |
+| Classical solver (OR-Tools) | 100% | 100% | — |
+
+QAOA is at most slightly better than random, with large swings between instances (0.02× to
+35× random). Deeper circuits did not reliably reach lower energies, a sign that the optimizer
+got stuck. An earlier shot-based run (25 starts, 2h49m) reached the same conclusion but was
+dominated by measurement noise. Numbers for both are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ---
 
-## Roadmap
+## How to reproduce
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for the full plan.  
-See [docs/DECISIONS.md](docs/DECISIONS.md) for the decision log with numbers.
+```bash
+pip install -r requirements.txt
+python -m pytest -q              # 102 tests
+python run_stage2_exact.py       # Stage 2, ~19 min
+python run_stage3_tuning.py      # 6-qubit tuning, ~14 min
+python run_stage3_sweep.py       # size sweep + chart, ~15 min
+```
+
+---
+
+## Project log
+
+- **Nov 30**: Stage 1 done: QAOA on a 4-node Max-Cut graph, simulator, tests, CI green.
+- **Nov 30**: Stage 2 pipeline built: instance → QUBO → Hamiltonian → QAOA → classical check.
+- **Dec 1**: Stage 2 shot-based run (25 starts per depth, 2h49m): QAOA ≈ random, result dominated by shot noise.
+- **Dec 1**: Switched to exact statevector probabilities: no noise, minutes instead of hours.
+- **Dec 1**: Stage 2 on 5 instances: QAOA ≈ 2× random in the median, highly variable. Stage 2 closed.
+- **Dec 1**: Decided the hardware run uses a 6-qubit single-satellite instance (seed 42), success criterion fixed in advance.
+- **Dec 1**: Found that the mixer angle β must be negative in our circuit convention; with β > 0 the ramp anneals towards the *worst* state.
+- **Dec 1**: 6-qubit tuning: P(opt) up to 20% at p=4 (13× random).
+- **Dec 1**: Size sweep 6–12 qubits at p=2: lead over random grows from 5.6× to 30×, P(opt) still decays exponentially.
+
+---
+
+## Roadmap and decisions
+
+[docs/ROADMAP.md](docs/ROADMAP.md) has the full plan. [docs/DECISIONS.md](docs/DECISIONS.md) has every
+decision with its numbers and reasoning.
+
+---
+
+## Why is success limited?
+
+These are our best explanations. Unless we say a point was measured, treat it as a
+**hypothesis** we have not proven.
+
+**Few knobs for a huge distribution.** A QAOA circuit with p layers has only 2p angles. With
+p=2 that is 4 numbers, which must shape the probabilities of 64 bitstrings (6 qubits) or 4096
+(12 qubits). The circuit cannot put probability wherever it likes; it can only reach the
+shapes that those few angles allow. *(The count is a fact; how much it limits us is a
+hypothesis.)*
+
+**The optimizer aims at the wrong target, slightly.** The optimizer minimizes the *average*
+energy ⟨H⟩. We care about P(opt). A state spread over many good-but-not-best schedules can
+have a low average energy and still a modest P(opt). *Observed:* at 6 qubits, P(feas) is
+about 95% but P(opt) only about 9% (p=2). In Stage 2 one run had low energy and almost no
+weight on the optimum.
+
+**Valid schedules are few and scattered.** At 12 qubits only 3.4% (time-window problem) or
+about 0.15% (Stage 2) of bitstrings are valid. QAOA's mixer flips one qubit at a time. In
+Stage 2, every two valid schedules differ in at least two bits (moving a satellite to another
+target means one bit off, one bit on), so the state must pass through penalized invalid
+schedules in between. In the time-window problem, removing a target is a single flip that
+stays valid. *Hypothesis:* this is part of why Stage 2 was so much harder.
+
+**A fixed shallow circuit is a very short anneal.** The ramp makes QAOA a coarse, p-step
+version of slowly morphing an easy Hamiltonian into the problem Hamiltonian. Slow enough
+annealing finds the optimum, but the needed speed drops as problems grow. At fixed p=2 we
+*observed* P(opt) falling about ×0.66 per added qubit. More layers help on the simulator (20%
+at p=4 on 6 qubits) but cost depth on hardware.
+
+**Real hardware adds noise that grows with depth.** On today's IBM devices:
+
+- every two-qubit gate has a small error chance, and errors add up over the circuit;
+- measurements are sometimes read wrong (readout error);
+- a qubit can only interact directly with its neighbours on the chip, so distant
+  interactions need extra SWAP gates, each built from three two-qubit gates.
+
+Together these push the output towards uniform random guessing as the circuit gets deeper.
+That is why the hardware run uses only 6 qubits and small p. How much survives, we will
+measure on a noisy simulator first (step 3.6a) and then once on hardware.
