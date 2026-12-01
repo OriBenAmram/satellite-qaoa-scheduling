@@ -72,3 +72,42 @@ def build_qubo(
             Q[a, b] += D
 
     return Q
+
+
+def build_time_window_qubo(
+    rewards,
+    conflicts,
+    n_targets: int,
+    D: float,
+    **_,
+) -> np.ndarray:
+    """
+    Build the upper-triangular QUBO matrix for the single-satellite
+    time-window problem (Stage 3, see src/time_window_instance.py).
+
+    Variable j is target j: x_j = 1 means "image target j".
+
+    Minimise   x^T Q x  =  - sum_j r_j x_j  +  D * sum_{(j,k) conflict} x_j x_k
+
+      Diagonal  Q_jj = -r_j   (reward; negative because we minimise)
+      Off-diag  Q_jk = +D     for each conflicting pair j < k
+
+    D > max reward means breaking a conflict always costs more than any
+    single target can earn, so the minimum-energy state is always feasible.
+
+    Unlike build_qubo there is no one-hot constraint (the satellite may image
+    any number of targets), so there is no constant offset and far fewer
+    penalty terms: one ZZ coupling per conflicting pair, nothing else.
+    """
+    Q = np.zeros((n_targets, n_targets), dtype=float)
+
+    # --- Objective: minimise negative reward ---
+    for j in range(n_targets):
+        Q[j, j] -= float(rewards[j])
+
+    # --- Conflict penalty: D * x_j x_k for each conflicting pair ---
+    for j, k in conflicts:
+        a, b = min(j, k), max(j, k)   # keep the matrix upper-triangular
+        Q[a, b] += D
+
+    return Q
