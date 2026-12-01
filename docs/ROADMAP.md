@@ -27,7 +27,7 @@ Quantum gates, Pauli operators, QUBO formulation, Qiskit primitives overview.
 
 ---
 
-## Day 1, Stage 2 — Satellite QUBO, 12 qubits  ✓ / →
+## Day 1–2, Stage 2 — Satellite QUBO, 12 qubits  →
 
 | Item | Description | Status |
 |---|---|---|
@@ -35,7 +35,8 @@ Quantum gates, Pauli operators, QUBO formulation, Qiskit primitives overview.
 | 2.2 | QUBO matrix builder; min-energy bitstring verified feasible over all 4096 states | ✓ |
 | 2.3 | Classical optimum: brute-force + OR-Tools CP-SAT agree (reward = 22 for seed=42) | ✓ |
 | 2.4 | QUBO → Ising (SparsePauliOp); QAOA runner accepts pre-built Hamiltonian | ✓ |
-| 2.5 | Tuning sweep p∈{1,2,3}, multi-start (25 starts/p), warm start, penalty sweep, random baseline; results to JSON | → |
+| 2.5 | Tuning sweep p∈{1,2,3}, multi-start (25 starts/p), warm start, penalty sweep, random baseline; results to JSON | ✓ |
+| 2.6 | Exact statevector P(feasible) / P(optimal) instead of shot counts; evaluate seeds {42, 0, 7, 99, 123}, report medians | → |
 
 **See `docs/DECISIONS.md` (2026-11-30) for the Stage 2 measurement results and chosen path forward.**
 
