@@ -152,3 +152,71 @@ c. Optional, only if time remains after 3.6: one CVaR-objective experiment,
   only add another selection effect.
 - Reporting only the best instance (seed 0 or 99): we report the median
   across all five.
+
+---
+
+## 2026-12-01 — Stage 3 change of direction: a 6-qubit instance for hardware
+
+### Why a smaller instance for the hardware run
+
+The 12-qubit satellite QUBO has 43 Pauli terms, many of them ZZ couplings
+between qubits that are not neighbours on an IBM chip. After transpiling
+(rewriting the circuit for the chip's native gates and connectivity), each
+non-neighbour coupling needs extra SWAP gates, and every gate adds noise. At
+that depth, today's hardware is expected to output close to uniform random
+bitstrings. A run like that would tell us nothing about QAOA, only that the
+noise won.
+
+So the one hardware run uses a new, smaller problem that still has real
+constraints:
+
+- **1 satellite, 6 targets, 6 qubits.** Target j can only be imaged in a time
+  window and gives reward r_j. Two targets conflict if their windows overlap
+  or are closer than the satellite's slew (turning) time. x_j = 1 means
+  "image target j".
+- QUBO: minimize −Σ r_j x_j + D·Σ_{conflicts} x_j x_k with D = 20 (greater
+  than the max reward of 10).
+- This is weighted interval scheduling, which is solvable exactly by
+  dynamic programming in polynomial time. **It is classically easy.** The
+  hardware run is a demonstration of the full pipeline on a real device, not
+  a test of quantum advantage.
+
+**The 12-qubit Stage 2 result remains the main finding of the project.**
+
+### Why the old 3.1 is dropped
+
+The old 3.1 was a classical benchmark at 15–20 qubits. It is replaced by a
+size sweep at 6/8/10/12 qubits on the time-window problem, with exact
+probabilities for QAOA, random and the classical optimum, shown in one chart.
+That sweep answers the question we actually care about (how QAOA's
+advantage over random changes with size) at sizes where exact simulation is
+fast.
+
+### Tuning method
+
+- Exact statevector probabilities only, with no shots (as in 2.6).
+- **Linear-ramp initialization** instead of random starts:
+  γ_k = Δ·(k−½)/p and β_k = Δ·(1−(k−½)/p) for layers k = 1..p. This imitates
+  an adiabatic schedule, where the cost term grows while the mixer shrinks.
+  COBYLA then refines from that start. H is rescaled by its largest
+  |coefficient|, so one Δ grid fits every instance.
+- Δ (and the optimized angles) are chosen by **lowest ⟨H⟩**, never by
+  P(opt), so the tuning never looks at the answer.
+
+### Success criterion for the hardware run (fixed before any run)
+
+- **Instance:** the time-window instance with 6 targets and seed = 42, fixed
+  now, before we have looked at it, so we cannot choose a convenient
+  instance afterwards.
+- **Choice of p:** run p = 1 and p = 2 on a noisy fake IBM backend (a
+  simulation using a real chip's error rates) with optimization_level=3 and
+  4000 shots. Hardware uses the p whose noisy P(opt) has the higher lower
+  99% Wilson bound. That choice is recorded here before submitting.
+- **Hardware run:** exactly one job, about 4000 shots, optimization_level=3.
+- **Success:** the lower bound of the 99% Wilson confidence interval for
+  hardware P(opt) is above the random baseline n_opt / 64 (that is 1/64 ≈ 1.56%
+  if the optimum is unique). P(feas) is reported against
+  n_feasible / 64 in the same way, as a secondary result.
+- **No target numbers are promised.** If the result is not clearly above
+  random, that is the result, and we report it with the noisy-simulator and
+  exact-simulator values next to it.
