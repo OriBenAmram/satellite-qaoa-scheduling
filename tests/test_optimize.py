@@ -3,9 +3,11 @@ import pytest
 
 from hamiltonian import qubo_hamiltonian
 from maxcut import square_graph
-from optimize import run_qaoa, run_qaoa_hamiltonian
-from qubo import build_qubo
+from optimize import exact_probabilities, linear_ramp_x0, run_qaoa, run_qaoa_hamiltonian
+from qaoa_circuit import build_qaoa_circuit_from_hamiltonian
+from qubo import build_qubo, build_time_window_qubo
 from satellite_instance import make_instance
+from time_window_instance import make_time_window_instance
 
 
 def test_qaoa_finds_optimal_cut():
@@ -61,3 +63,38 @@ def test_probabilities_match_sampled_counts(satellite_qaoa):
     freq = counts.get(label, 0) / shots
     sigma = np.sqrt(P[k] * (1 - P[k]) / shots)
     assert abs(freq - P[k]) < 5 * sigma
+
+
+# --- Linear-ramp initialisation (roadmap 3.1e) --------------------------------
+
+@pytest.mark.parametrize("p", [1, 2, 5])
+def test_linear_ramp_shape(p):
+    x0 = linear_ramp_x0(p, delta=1.0)
+    gammas, betas = x0[:p], x0[p:]
+    assert x0.shape == (2 * p,)
+    assert np.all(gammas > 0) and np.all(betas < 0)   # beta < 0 for our mixer convention
+    assert np.all(np.diff(gammas) > 0)                # cost strength ramps up
+    assert np.all(np.diff(np.abs(betas)) < 0)         # mixer strength ramps down
+    # gamma_k + |beta_k| = delta in every layer (one "time step" split between the two)
+    assert np.allclose(gammas + np.abs(betas), 1.0)
+
+
+def test_linear_ramp_anneals_towards_optimum():
+    # Regression test for the beta sign: a long plain ramp (no optimiser) must
+    # concentrate probability on the optimum. With the wrong sign it would
+    # anneal towards the highest-energy state and P(opt) would go to ~0.
+    inst = make_time_window_instance(6, seed=42)
+    H = qubo_hamiltonian(build_time_window_qubo(**inst))
+    energies = np.real(H.to_matrix(sparse=True).diagonal())
+    k_opt = int(np.argmin(energies))
+
+    p = 10
+    # Rescale by the largest non-constant coefficient, as the Stage 3 runners do
+    # (only changes the units of gamma, not which state is optimal)
+    not_identity = [i for i, pl in enumerate(H.paulis) if pl.z.any() or pl.x.any()]
+    H_scaled = H / np.max(np.abs(H.coeffs[not_identity]))
+    qc = build_qaoa_circuit_from_hamiltonian(H_scaled, p)
+    P = exact_probabilities(qc, linear_ramp_x0(p, delta=1.0))
+
+    assert P[k_opt] > 5 / 64      # random guessing gives 1/64
+    assert P @ energies < energies.mean()   # better than the uniform average
