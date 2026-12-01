@@ -22,6 +22,37 @@ def exact_probabilities(qc, params) -> np.ndarray:
     return Statevector(bound).probabilities()
 
 
+def linear_ramp_x0(p: int, delta: float) -> np.ndarray:
+    """
+    Linear-ramp starting angles for QAOA, inspired by quantum annealing.
+
+    Annealing idea: start in the ground state of a simple "mixer" Hamiltonian
+    and slowly turn it into the cost Hamiltonian H_C. If the change is slow
+    enough (adiabatic theorem) the system stays in the ground state, which at
+    the end is the optimal bitstring. QAOA with p layers is like a coarse,
+    p-step version of that process, so a sensible first guess is:
+
+        s_k   = (k - 1/2) / p            for layers k = 1..p   (0 < s_k < 1)
+        gamma_k =  delta * s_k           cost strength ramps UP
+        beta_k  = -delta * (1 - s_k)     mixer strength ramps DOWN
+
+    Why beta is negative: our start |+...+> is the ground state of -sum_i X_i,
+    so the mixer must evolve under -sum X. Our mixer gate is Rx(2 beta) =
+    exp(-i beta X), which is evolution under -X only for beta < 0. With
+    beta > 0 the "anneal" runs towards the HIGHEST-energy state instead
+    (checked numerically on the 6-qubit instance: P(opt) -> 0 as p grows).
+
+    `delta` is the time step of the discretised anneal: larger delta means a
+    longer, slower anneal per layer, but Trotter errors grow too.
+
+    Returns x0 in the circuit's parameter order [gamma_1..gamma_p, beta_1..beta_p].
+    """
+    s = (np.arange(1, p + 1) - 0.5) / p
+    gammas = delta * s
+    betas = -delta * (1.0 - s)
+    return np.concatenate([gammas, betas])
+
+
 def run_qaoa(G, p: int = 1, shots: int = 4096, seed: int = 0) -> dict:
     """
     Optimize QAOA angles with COBYLA, then sample the final circuit.
