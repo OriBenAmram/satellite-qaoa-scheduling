@@ -1,6 +1,7 @@
 stages:
   - verify  # check imports
   - test    # run pytest
+  - build   # build the Docker image and push it to the GitLab Container Registry
 
 pipeline-check:
   stage: verify
@@ -16,3 +17,28 @@ run-tests:
   script:
     - pip install -r requirements.txt --quiet
     - python -m pytest tests/ -v
+
+# Build the image from our Dockerfile (item 3.2) and store it in this project's
+# Container Registry, so Kubernetes (item 3.4) can pull it from there.
+docker-build:
+  stage: build
+  # "Docker-in-Docker": the job runs in a container that has the docker CLI,
+  # and the dind service next to it is the Docker engine that does the building.
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"   # CLI and engine talk over TLS (the GitLab default setup)
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"   # only build images from main
+  script:
+    # Log in with credentials GitLab creates for every job - no secret to manage.
+    - echo "$CI_JOB_TOKEN" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    # Tag 1: the commit id, so we always know exactly which code is in the image.
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    # Check the image before publishing it: run the test suite inside it.
+    - docker run --rm "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    # Tag 2: "latest" always points at the newest image from main.
+    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE:latest"
