@@ -1,8 +1,11 @@
-qiskit>=2.1
-qiskit-aer
-scipy
-numpy
-matplotlib
-networkx
-pytest
-ortools
+# Exact versions (==) so every build - local venv, GitLab CI, Docker - installs
+# the same packages. Taken from the working local venv on 2026-12-10.
+# To upgrade: change a version here, rebuild, and re-run the tests.
+qiskit==2.6.2
+qiskit-aer==0.18.4
+scipy==1.18.1
+numpy==2.5.5
+matplotlib==3.11.2
+networkx==3.7
+pytest==9.2.0
+ortools==9.15.6755
