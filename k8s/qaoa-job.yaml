@@ -47,7 +47,11 @@ spec:
     spec:
       restartPolicy: Never           # a finished or failed container is not restarted
       securityContext:
-        runAsNonRoot: true           # the image runs as the non-root user "qaoa" (uid 1000)
+        runAsNonRoot: true           # refuse to start if the container would run as root
+        # The Dockerfile says "USER qaoa" (a name). Kubernetes can only verify a
+        # NUMBER is non-root, so we give the numeric ids of "qaoa" here.
+        runAsUser: 1000
+        runAsGroup: 1000
 
       containers:
         - name: qaoa
