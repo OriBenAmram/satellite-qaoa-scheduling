@@ -131,6 +131,21 @@ differences between Windows and Linux decide which one is listed as "chosen". Th
 P(feas) and P(opt) agree (p=4 within 0.15 percentage points). From here on the container run
 is our reference.
 
+### Secrets: where the IBM Quantum key lives
+
+Running on real IBM hardware needs an API key, which works like a password. It is **never**
+in the code, the image, or the git history. It lives in exactly three places:
+
+- **On a laptop:** a local `.env` file with `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_INSTANCE`.
+  Both `.gitignore` and `.dockerignore` exclude it, so it can't be committed or baked into
+  the image.
+- **In GitLab CI:** protected, masked variables with the same names. Only pipelines on
+  protected branches (`main`) receive them, and job logs show `[MASKED]` instead of the value.
+- **In Kubernetes (hardware run, step 3.6b):** a Kubernetes Secret created from `.env` on the
+  cluster, which the Job reads as environment variables.
+
+The key was rotated (a new one created, the old one deleted) before it was stored anywhere.
+
 ---
 
 ## Project log
@@ -146,6 +161,7 @@ is our reference.
 - **Dec 1**: Size sweep 6–12 qubits at p=2: lead over random grows from 5.6× to 30×, P(opt) still decays exponentially.
 - **Dec 10**: Code packed into a Docker image; GitLab CI builds it, tests it inside, and pushes it to the registry.
 - **Dec 14**: First Kubernetes Job (minikube): 6-qubit tuning in 13 min, same results as local up to rounding. Needed a numeric user id so Kubernetes can verify the container is not root.
+- **Dec 14**: IBM Quantum key rotated and stored as a protected, masked GitLab CI variable and in a local `.env`; never in code.
 
 ---
 
