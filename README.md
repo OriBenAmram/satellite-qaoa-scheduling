@@ -68,6 +68,21 @@ probability is spread over several good schedules rather than concentrated on th
 
 ![P(opt) vs number of qubits](docs/figures/size_sweep.png)
 
+### Rehearsal on a simulated IBM chip (6 qubits, seed 42, 4000 shots)
+
+Before the one real hardware run, we ran the circuit on a simulator that copies the error
+rates of ibm_fez, the chip we will use.
+
+| | Exact P(opt) | Noisy P(opt), 99% interval | CZ gates on chip |
+|---|---|---|---|
+| p=1 | 6.97% | 6.85% [5.89, 7.95] | 32 |
+| p=2 | 9.07% | 7.45% [6.45, 8.59] | 72 |
+| Random guessing | 1.56% | | |
+
+Noise costs the deeper p=2 circuit about a fifth of its advantage, but both stay about 4× above
+random. Following the rule we set in advance, p=2 goes to hardware, though the two intervals
+overlap, so this does not show p=2 is better on the chip.
+
 ### Honest caveats
 
 - **This problem is classically easy.** A textbook dynamic program solves it exactly and
@@ -150,6 +165,7 @@ The IBM Quantum key (`IBM_QUANTUM_TOKEN`, `IBM_QUANTUM_INSTANCE`) lives only in 
 - **Dec 10**: Code packed into a Docker image; GitLab CI builds it, tests it inside, and pushes it to the registry.
 - **Dec 14**: First Kubernetes Job (minikube): 6-qubit tuning in 13 min, same results as local up to rounding. Needed a numeric user id so Kubernetes can verify the container is not root.
 - **Dec 14**: IBM Quantum key rotated and stored as a protected, masked GitLab CI variable and in a local `.env`; never in code.
+- **Dec 14**: Noisy rehearsal on simulated ibm_fez: P(opt) 6.9% (p=1) and 7.5% (p=2) vs 1.6% random. Hardware run fixed in advance: ibm_fez, p=2, one job of 4000 shots.
 
 ---
 
@@ -198,5 +214,6 @@ at p=4 on 6 qubits) but cost depth on hardware.
   interactions need extra SWAP gates, each built from three two-qubit gates.
 
 Together these push the output towards uniform random guessing as the circuit gets deeper.
-That is why the hardware run uses only 6 qubits and small p. How much survives, we will
-measure on a noisy simulator first (step 3.6a) and then once on hardware.
+That is why the hardware run uses only 6 qubits and small p. *Observed on the noisy
+simulator:* fitting the chip's wiring raised the CZ count from 44 to 72 at p=2, and P(opt)
+dropped from 9.1% to 7.5%. The hardware run will show how much survives on the real chip.
