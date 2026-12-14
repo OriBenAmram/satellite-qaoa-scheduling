@@ -1,153 +1,300 @@
 # Satellite Scheduling with QAOA
 
-### Solving a satellite task-scheduling problem with the Quantum Approximate Optimization Algorithm (QAOA) on IBM Quantum hardware
-
 ![Satellite Scheduling](./assets/satellite-banner.png)
 
-Created by Yael Hozez and Ori Ben Amram. We are physics students learning quantum computing
-through a hands-on project.
+**Can a quantum computer help a satellite decide what to photograph? We tried it on a real IBM
+quantum chip and measured the answer honestly.**
+
+By Yael Hozez and Ori Ben Amram, physics students learning quantum computing through a hands-on
+project.
+
+*How to read this page:* every section starts with a short plain-language part for everyone.
+Click **▸ Deeper** to open the technical details.
+
+## Contents
+
+1. [The story in one minute](#the-story-in-one-minute)
+2. [Quantum computing in 5 minutes](#quantum-computing-in-5-minutes)
+3. [The problem: what to photograph](#the-problem-what-to-photograph)
+4. [The method: QAOA](#the-method-qaoa)
+5. [How we kept it honest](#how-we-kept-it-honest)
+6. [Results](#results)
+   - [The hard problem, 12 qubits](#the-hard-problem-12-qubits)
+   - [The easier problem, 6 to 12 qubits](#the-easier-problem-6-to-12-qubits)
+   - [On a real IBM quantum chip](#on-a-real-ibm-quantum-chip)
+7. [Why it does not do better](#why-it-does-not-do-better)
+8. [How we built it](#how-we-built-it)
+9. [Run it yourself](#run-it-yourself)
+10. [Project log](#project-log)
 
 ---
 
-## What we set out to do, and what we found
+## The story in one minute
 
-Satellites can only photograph a ground target while they pass over it, and they cannot do
-everything at once. Choosing which targets to image is a scheduling problem. We wrote it as a
-**QUBO** (a cost function over yes/no variables), turned that into a quantum Hamiltonian, and
-solved it with **QAOA**, a short parameterized quantum circuit whose angles are tuned by a
-classical optimizer. Every QAOA result is compared against an **exact classical solver** and
-against **random guessing**, so it is clear what the quantum part actually adds.
+A satellite passes over several places it could photograph, but it cannot photograph them all:
+some are visible at the same moment, and turning the camera takes time. Choosing the best set
+is a puzzle. We wrote that puzzle for a quantum computer, ran it first on a simulator and then
+on a real IBM quantum chip, and compared it with two references: **random guessing** and an
+**ordinary computer** that solves it exactly.
 
-**What we found, in plain language:**
+**What we found:** the quantum method finds the best plan more often than guessing, even on
+real hardware (3.75% of the time vs 1.6%). But an ordinary computer finds it **every time,
+instantly**. This project measures how the quantum method behaves; it is not a quantum win.
 
-- On our first, harder problem (3 satellites × 4 targets, 12 qubits), QAOA was barely better
-  than random guessing. That is our main honest result.
-- On a simpler problem (one satellite, targets with time windows), QAOA with a well-chosen
-  starting point clearly beats random guessing, and its lead grows with problem size.
-- A classical solver gets the exact answer instantly in every case. Nothing here is a quantum
-  advantage. The project measures how QAOA behaves, it does not look for a win.
-
-Probabilities below are **exact**: computed from the simulated quantum state, not estimated
-from a limited number of measurements. P(opt) is the chance of measuring the best schedule,
-and P(feas) is the chance of measuring any schedule that breaks no rule.
+![From ideal simulation to a real IBM chip](docs/figures/stage3_comparison.png)
 
 ---
 
-## Key results: single-satellite time-window problem (Stage 3, simulator)
+## Quantum computing in 5 minutes
 
-One satellite passes over n targets. Each target can only be imaged in its own time window and
-is worth a reward. Two targets conflict if their windows overlap or are too close for the
-satellite to turn between them. One qubit per target: 1 = "image it".
+A normal **bit** is 0 or 1. A **qubit** can be in a *mix* of 0 and 1 at the same time
+(superposition). With 6 qubits, the computer can hold all 2⁶ = 64 possible plans for our
+satellite at once, each with its own "weight".
 
-We start QAOA from a **linear ramp**, angles that imitate a slow annealing schedule, and let
-the optimizer refine them. The ramp size is chosen by lowest average energy, never by peeking
-at P(opt).
+When you **measure**, the mix collapses and you get *one* plan, picked at random according to
+the weights. So a quantum program does not print the answer; it makes good answers **more
+likely** to come out. Running it 4000 times and counting shows how likely each plan is.
 
-### Tuning on 6 qubits (median of 5 instances)
+**Gates** are the operations that change the weights. Like waves, weights can add up or cancel
+(interference), and a good circuit uses that to pile weight on the good plans.
 
-| Method | P(feas) | P(opt) | P(opt) × random |
+Real chips are **noisy**: every gate has a small chance of error, and errors add up. Too many
+gates, and the output looks like random guessing.
+
+<details>
+<summary><b>Deeper</b></summary>
+
+- A qubit state is a|0⟩ + b|1⟩ with |a|² + |b|² = 1; |a|² is the probability of measuring 0.
+  n qubits hold 2ⁿ such amplitudes, one per bitstring.
+- We describe the puzzle as a **Hamiltonian** H: an "energy" for every bitstring, built from
+  Pauli Z operators (Z gives +1 for bit 0 and −1 for bit 1). Lower energy means a better plan;
+  the best plan is the lowest-energy state.
+- The chip only runs a few native gates (on IBM Heron: CZ, RZ, SX, X), and each qubit can only
+  interact with its neighbours. **Transpiling** rewrites our circuit to fit. Example from our
+  run: 44 two-qubit gates became 72 CZ gates on the chip.
+
+</details>
+
+---
+
+## The problem: what to photograph
+
+One satellite, 6 targets. Each target can only be photographed in its own time window and is
+worth some points. Two targets **conflict** if their windows overlap or are too close for the
+satellite to turn between them. Goal: the set of targets with the most points and no conflict.
+
+**Our example** (instance seed 42): rewards are 9, 5, 8, 7, 1, 5 points. The best plan is
+**targets 0 and 2, worth 17 points**. Each target is one qubit (1 = "photograph it"), so this
+plan is the bitstring `000101`, read right to left. Only 11 of the 64 bitstrings break no rule.
+
+<details>
+<summary><b>Deeper</b></summary>
+
+- We write the puzzle as a **QUBO** (a cost over yes/no variables):
+  minimize −Σ rⱼxⱼ + D·Σ₍conflicts₎ xⱼxₖ, with penalty D = 20 (larger than any reward, so
+  breaking a rule never pays). Substituting xⱼ = (1 − Zⱼ)/2 turns it into the Hamiltonian
+  (`src/qubo.py`, `src/hamiltonian.py`).
+- This 6-target problem is *weighted interval scheduling*: a textbook dynamic program solves it
+  exactly and instantly. We chose it because it is small enough for today's hardware.
+- Our **first, harder problem** had 3 satellites × 4 targets = 12 qubits: each satellite
+  images exactly one visible target, no target twice. Only 2 to 14 of the 4096 bitstrings are
+  valid there.
+
+</details>
+
+---
+
+## The method: QAOA
+
+**QAOA** (Quantum Approximate Optimization Algorithm) is a short quantum circuit with a few
+adjustable knobs (angles). An ordinary computer runs it, looks at how good the output is, turns
+the knobs, and repeats until good plans come out as often as possible. The quantum part
+explores; the classical part steers.
+
+**Our example:** with p = 2 layers the circuit has just **4 knobs**, which must shape the
+probabilities of all 64 plans.
+
+<details>
+<summary><b>Deeper</b></summary>
+
+- Start in an equal mix of all plans. Each of the p layers applies a **cost step**
+  exp(−iγH), which marks good plans with a phase, and a **mixer step** exp(−iβΣX), which lets
+  weight flow between plans. The 2p angles (γ, β) are the knobs (`src/qaoa_circuit.py`).
+- The classical optimizer (COBYLA) minimizes the average energy ⟨H⟩ (`src/optimize.py`).
+- **Linear-ramp start:** instead of random angles, we start from a slow "annealing" schedule
+  (cost strength ramps up, mixer ramps down), and the optimizer refines it from there.
+- **A sign lesson:** in our circuit the mixer angle β must be negative. With β > 0 the ramp
+  steers towards the *worst* plan. We now check every sign against a case with a known answer.
+
+</details>
+
+---
+
+## How we kept it honest
+
+Every quantum result is shown next to two references: **random guessing** (the floor) and an
+**exact classical solver** (the ceiling). We also wrote down the success rule for the real-chip
+run *before* running it, so we could not move the goalposts afterwards.
+
+**Our example:** the rule was "the chance of the best plan must beat 1 in 64 (random
+guessing), with 99% confidence". It was fixed on Dec 1 and checked on Dec 14.
+
+<details>
+<summary><b>Deeper</b></summary>
+
+- On simulators we compute probabilities **exactly** from the quantum state, not from a limited
+  number of shots. An early run based on shots was dominated by measurement noise.
+- Settings are always chosen by lowest average energy, **never** by looking at P(opt), which
+  would use the answer to tune the method.
+- Shot-based results (noisy simulator, hardware) get a 99% **Wilson** confidence interval
+  (`src/stats.py`).
+- We report the median over several problem instances, not the best one. Every decision, with
+  its numbers, is in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+</details>
+
+---
+
+## Results
+
+P(opt) is the chance of measuring the best plan; P(feas) is the chance of measuring any plan
+that breaks no rule.
+
+### The hard problem, 12 qubits
+
+On the 3-satellite problem, QAOA was **barely better than random guessing**, about 2× at best,
+with big swings between instances. This is our main honest finding.
+
+<details>
+<summary><b>Deeper</b></summary>
+
+| Median of 5 instances | P(feas) | P(opt) | P(opt) × random |
 |---|---|---|---|
-| Random guessing | 17.2% | 1.56% | 1.0 |
-| QAOA p=1 | 78.4% | 5.8% | 3.7 |
-| QAOA p=2 | 94.1% | 8.7% | 5.6 |
-| QAOA p=3 | 95.2% | 15.5% | 9.9 |
-| QAOA p=4 | 96.7% | 20.4% | 13.1 |
-| Classical solver (exact) | 100% | 100% | — |
+| Random guessing | 0.146% | 0.024% | 1.0 |
+| QAOA p=3 | 0.371% | 0.053% | 2.2 |
+| Classical solver | 100% | 100% | — |
 
-More layers (larger p) help steadily. QAOA almost always lands on a valid schedule, but the
-probability is spread over several good schedules rather than concentrated on the best one.
+Deeper circuits did not reliably reach lower energies: the optimizer got stuck. Full numbers
+for p = 1, 2, 3 are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
-### Size sweep at fixed depth p=2 (median of 5 instances per size)
+</details>
 
-| Qubits | QAOA P(opt) | Random P(opt) | × random | QAOA P(feas) | Random P(feas) |
-|---|---|---|---|---|---|
-| 6 | 8.75% | 1.56% | 5.6 | 94.1% | 17.2% |
-| 8 | 5.38% | 0.78% | 7.0 | 91.3% | 11.7% |
-| 10 | 1.73% | 0.098% | 17.7 | 86.1% | 6.3% |
-| 12 | 0.73% | 0.024% | 30.0 | 81.5% | 3.4% |
+### The easier problem, 6 to 12 qubits
+
+On the single-satellite problem, QAOA **clearly beats guessing**: on 6 qubits it finds the best
+plan up to 20% of the time (13× random), and almost always returns a valid plan. As the problem
+grows, the lead over guessing grows, but the chance itself still shrinks fast.
+
+<details>
+<summary><b>Deeper</b></summary>
 
 ![P(opt) vs number of qubits](docs/figures/size_sweep.png)
 
-### Rehearsal on a simulated IBM chip (6 qubits, seed 42, 4000 shots)
-
-Before the one real hardware run, we ran the circuit on a simulator that copies the error
-rates of ibm_fez, the chip we will use.
-
-| | Exact P(opt) | Noisy P(opt), 99% interval | CZ gates on chip |
+| Qubits (p=2) | QAOA P(opt) | Random P(opt) | × random |
 |---|---|---|---|
-| p=1 | 6.97% | 6.85% [5.89, 7.95] | 32 |
-| p=2 | 9.07% | 7.45% [6.45, 8.59] | 72 |
-| Random guessing | 1.56% | | |
+| 6 | 8.75% | 1.56% | 5.6 |
+| 12 | 0.73% | 0.024% | 30 |
 
-Noise costs the deeper p=2 circuit about a fifth of its advantage, but both stay about 4× above
-random. Following the rule we set in advance, p=2 goes to hardware, though the two intervals
-overlap, so this does not show p=2 is better on the chip.
+P(opt) shrinks about ×0.66 per added qubit (random: ×0.5). On 6 qubits, more layers help:
+P(opt) is 5.8% at p=1 and 20.4% at p=4. The comparison with the 12-qubit hard problem is not
+like-for-like, because both the problem and the starting angles differ.
 
-### Honest caveats
+</details>
 
-- **This problem is classically easy.** A textbook dynamic program solves it exactly and
-  instantly. We use it because it is small enough for real hardware, not because QAOA could
-  compete.
-- **The lead over random grows, but P(opt) still decays exponentially.** At p=2 it shrinks
-  about ×0.66 per extra qubit (random: ×0.5), while the classical solver stays at 100%.
-- **The comparison with Stage 2 is not like-for-like.** At 12 qubits this problem gives
-  0.73%, the Stage 2 problem gave 0.043%, but both the problem *and* the initialization
-  (ramp vs random starts) differ, so we cannot say which one made the difference.
-- **The 12-qubit Stage 2 result below remains our main honest finding.**
+### On a real IBM quantum chip
 
-**Why is QAOA's success limited here?** See [the explanations at the bottom](#why-is-success-limited).
+We ran the 6-qubit problem once on **ibm_fez**, a 156-qubit IBM chip. The best plan came out
+**3.75%** of the time, versus 1.6% for guessing, so it **passed** our pre-set test. That is
+less than half of what the perfect simulator gives (9.1%), and half of what a simulator with
+the chip's noise predicted (7.5%). See the chart at the top.
+
+<details>
+<summary><b>Deeper</b></summary>
+
+- One job, 4000 shots, p = 2, no error mitigation. 99% interval for P(opt): [3.05, 4.60]%.
+  P(feas) = 81.5% vs 17.2% random.
+- Most shots were still valid plans, but weight moved from the best plan (17 points) to
+  weaker valid ones: `000001` (9 points) came out 27% of the time vs 21% ideal.
+- The noisy simulator predicted P(feas) well (83.5%) but overestimated P(opt) by about 2×.
+- Before the run we compared p = 1 and p = 2 on the noisy simulator and picked p = 2 by the
+  pre-set rule, although their intervals overlap. Details and the job ID are in
+  [docs/DECISIONS.md](docs/DECISIONS.md).
+
+</details>
 
 ---
 
-## Main finding: 3 satellites × 4 targets (Stage 2, 12 qubits)
+## Why it does not do better
 
-Each satellite must image exactly one visible target, no target twice, and some satellite
-pairs may not share a target. Only 2–14 of the 4096 bitstrings are valid schedules. QAOA was
-run from 5 random starts per depth, keeping the start with the lowest average energy.
+Four reasons, in plain words: the circuit has **few knobs** for many plans; the optimizer aims
+at the **average** quality, not at the best plan; in the hard problem, valid plans are **rare
+and far apart**; and on real chips, **noise** grows with every gate.
 
-| Method (median of 5 instances) | P(feas) | P(opt) | P(opt) × random |
-|---|---|---|---|
-| Random guessing | 0.146% | 0.024% | 1.0 |
-| QAOA p=1 | 0.424% | 0.017% | 0.7 |
-| QAOA p=2 | 0.382% | 0.043% | 1.8 |
-| QAOA p=3 | 0.371% | 0.053% | 2.2 |
-| Classical solver (OR-Tools) | 100% | 100% | — |
+<details>
+<summary><b>Deeper</b></summary>
 
-QAOA is at most slightly better than random, with large swings between instances (0.02× to
-35× random). Deeper circuits did not reliably reach lower energies, a sign that the optimizer
-got stuck. An earlier shot-based run (25 starts, 2h49m) reached the same conclusion but was
-dominated by measurement noise. Numbers for both are in [docs/DECISIONS.md](docs/DECISIONS.md).
+These are our best explanations. Unless marked *measured*, treat them as hypotheses.
+
+- **Few knobs.** p layers give 2p angles to shape 2ⁿ probabilities (4 knobs for 64 plans at
+  p = 2). The circuit can only reach the shapes those angles allow.
+- **Average vs best.** A state spread over many good-but-not-best plans can have a low
+  average energy and still a modest P(opt). *Measured:* on 6 qubits, P(feas) ≈ 95% but
+  P(opt) ≈ 9% (p = 2).
+- **Scattered valid plans.** The mixer flips one qubit at a time. In the 12-qubit problem,
+  any two valid plans differ in at least two bits, so the state must pass through penalized
+  invalid plans. In the 6-target problem, dropping a target is one flip and stays valid.
+- **A very short anneal.** QAOA with a ramp is a coarse, p-step version of slowly morphing
+  one Hamiltonian into another; growing problems need slower morphing.
+- **Noise.** *Measured:* fitting the chip raised p = 2 from 44 to 72 CZ gates, and P(opt)
+  dropped from 9.1% to 7.5% (noisy simulator) and 3.75% (real chip).
+- **Checked and rejected:** "qubits decay towards 0". That would favour plans with fewer 1s,
+  but the chip gave *more* 1s on average (1.44 vs 1.21). We suspect systematic errors the
+  simulator does not model (for example crosstalk or small angle errors). Not tested.
+
+</details>
 
 ---
 
-## How to reproduce
+## How we built it
+
+We worked in small steps over about two weeks: one file per commit, every step tested, a
+simulator before any hardware, and an exact classical answer next to every quantum one.
+
+| Stage | What we did | Key lesson |
+|---|---|---|
+| 0 | Refresher: gates, Pauli operators, QUBO, Qiskit | — |
+| 1 | QAOA on a 4-node Max-Cut graph, simulator | The whole loop works on a toy problem |
+| 2 | Satellite QUBO, 12 qubits, 5 instances | QAOA ≈ random; exact probabilities beat shot counts |
+| 3 | 6-qubit problem, size sweep, Docker, CI, Kubernetes, noisy rehearsal, IBM run | Passed on hardware, at half the simulated advantage |
+| 4–5 | Analysis, chart, this report | — |
+
+<details>
+<summary><b>Deeper</b></summary>
+
+- **Tests:** 117 pytest tests check every piece against brute force or known answers.
+- **Same environment everywhere:** a Docker image with pinned package versions. GitLab CI
+  builds it, runs the tests inside it, and stores it. A Kubernetes Job
+  ([k8s/qaoa-job.yaml](k8s/qaoa-job.yaml)) runs it on a cluster.
+- **Secrets:** the IBM key lives only in a local `.env` and in protected GitLab CI variables.
+- Full plan: [docs/ROADMAP.md](docs/ROADMAP.md). Every decision with its numbers:
+  [docs/DECISIONS.md](docs/DECISIONS.md).
+
+</details>
+
+---
+
+## Run it yourself
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q              # 102 tests
-python run_stage2_exact.py       # Stage 2, ~19 min
-python run_stage3_tuning.py      # 6-qubit tuning, ~14 min
-python run_stage3_sweep.py       # size sweep + chart, ~15 min
+python -m pytest -q                  # 117 tests
+python run_stage2_exact.py           # 12-qubit problem, ~19 min
+python run_stage3_tuning.py          # 6-qubit tuning, ~14 min
+python run_stage3_sweep.py           # size sweep + chart, ~15 min
+python run_stage3_noisy.py           # noisy rehearsal on a simulated IBM chip, ~30 s
+python run_stage3_hardware.py        # dry run against the real chip (needs an IBM key in .env)
+python plot_stage3_comparison.py     # the chart at the top
 ```
-
-### The same run in a container, on Kubernetes
-
-Our code is packed into a **Docker image**: one frozen environment with Python, Qiskit and
-exact library versions. GitLab CI builds that image, runs the 102 tests inside it, and stores
-it. A **Kubernetes Job** then runs the image on a cluster (here minikube, a one-machine
-cluster on a laptop) until the script finishes. The hardware run will use the same path, so
-it runs in exactly the environment we tested. The commands are at the top of
-[k8s/qaoa-job.yaml](k8s/qaoa-job.yaml).
-
-The 6-qubit tuning ran on the cluster in 13 minutes and gave the same results as a local
-run. One honest detail: the files were not bit-identical. Several ramp sizes lead the
-optimizer to the same final angles with energies equal to 4 decimals, so tiny rounding
-differences between Windows and Linux decide which one is listed as "chosen". The angles,
-P(feas) and P(opt) agree (p=4 within 0.15 percentage points). From here on the container run
-is our reference.
-
-The IBM Quantum key (`IBM_QUANTUM_TOKEN`, `IBM_QUANTUM_INSTANCE`) lives only in a local
-`.env` and in protected GitLab CI variables, never in the code or the image.
 
 ---
 
@@ -166,54 +313,5 @@ The IBM Quantum key (`IBM_QUANTUM_TOKEN`, `IBM_QUANTUM_INSTANCE`) lives only in 
 - **Dec 14**: First Kubernetes Job (minikube): 6-qubit tuning in 13 min, same results as local up to rounding. Needed a numeric user id so Kubernetes can verify the container is not root.
 - **Dec 14**: IBM Quantum key rotated and stored as a protected, masked GitLab CI variable and in a local `.env`; never in code.
 - **Dec 14**: Noisy rehearsal on simulated ibm_fez: P(opt) 6.9% (p=1) and 7.5% (p=2) vs 1.6% random. Hardware run fixed in advance: ibm_fez, p=2, one job of 4000 shots.
-
----
-
-## Roadmap and decisions
-
-[docs/ROADMAP.md](docs/ROADMAP.md) has the full plan. [docs/DECISIONS.md](docs/DECISIONS.md) has every
-decision with its numbers and reasoning.
-
----
-
-## Why is success limited?
-
-These are our best explanations. Unless we say a point was measured, treat it as a
-**hypothesis** we have not proven.
-
-**Few knobs for a huge distribution.** A QAOA circuit with p layers has only 2p angles. With
-p=2 that is 4 numbers, which must shape the probabilities of 64 bitstrings (6 qubits) or 4096
-(12 qubits). The circuit cannot put probability wherever it likes; it can only reach the
-shapes that those few angles allow. *(The count is a fact; how much it limits us is a
-hypothesis.)*
-
-**The optimizer aims at the wrong target, slightly.** The optimizer minimizes the *average*
-energy ⟨H⟩. We care about P(opt). A state spread over many good-but-not-best schedules can
-have a low average energy and still a modest P(opt). *Observed:* at 6 qubits, P(feas) is
-about 95% but P(opt) only about 9% (p=2). In Stage 2 one run had low energy and almost no
-weight on the optimum.
-
-**Valid schedules are few and scattered.** At 12 qubits only 3.4% (time-window problem) or
-about 0.15% (Stage 2) of bitstrings are valid. QAOA's mixer flips one qubit at a time. In
-Stage 2, every two valid schedules differ in at least two bits (moving a satellite to another
-target means one bit off, one bit on), so the state must pass through penalized invalid
-schedules in between. In the time-window problem, removing a target is a single flip that
-stays valid. *Hypothesis:* this is part of why Stage 2 was so much harder.
-
-**A fixed shallow circuit is a very short anneal.** The ramp makes QAOA a coarse, p-step
-version of slowly morphing an easy Hamiltonian into the problem Hamiltonian. Slow enough
-annealing finds the optimum, but the needed speed drops as problems grow. At fixed p=2 we
-*observed* P(opt) falling about ×0.66 per added qubit. More layers help on the simulator (20%
-at p=4 on 6 qubits) but cost depth on hardware.
-
-**Real hardware adds noise that grows with depth.** On today's IBM devices:
-
-- every two-qubit gate has a small error chance, and errors add up over the circuit;
-- measurements are sometimes read wrong (readout error);
-- a qubit can only interact directly with its neighbours on the chip, so distant
-  interactions need extra SWAP gates, each built from three two-qubit gates.
-
-Together these push the output towards uniform random guessing as the circuit gets deeper.
-That is why the hardware run uses only 6 qubits and small p. *Observed on the noisy
-simulator:* fitting the chip's wiring raised the CZ count from 44 to 72 at p=2, and P(opt)
-dropped from 9.1% to 7.5%. The hardware run will show how much survives on the real chip.
+- **Dec 14**: Hardware run on ibm_fez: P(opt) 3.75% (99% CI 3.05–4.60%) vs 1.56% random. Pre-registered test passed, at half the noisy simulator's value.
+- **Dec 14**: Final chart and this README. Project complete.
