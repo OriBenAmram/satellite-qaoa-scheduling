@@ -3,6 +3,7 @@
 # To upgrade: change a version here, rebuild, and re-run the tests.
 qiskit==2.6.2
 qiskit-aer==0.18.4
+qiskit-ibm-runtime==0.52.1   # IBM fake backends (3.6a) and real hardware access (3.6b)
 scipy==1.18.1
 numpy==2.5.5
 matplotlib==3.11.2
