@@ -115,6 +115,22 @@ python run_stage3_tuning.py      # 6-qubit tuning, ~14 min
 python run_stage3_sweep.py       # size sweep + chart, ~15 min
 ```
 
+### The same run in a container, on Kubernetes
+
+Our code is packed into a **Docker image**: one frozen environment with Python, Qiskit and
+exact library versions. GitLab CI builds that image, runs the 102 tests inside it, and stores
+it. A **Kubernetes Job** then runs the image on a cluster (here minikube, a one-machine
+cluster on a laptop) until the script finishes. The hardware run will use the same path, so
+it runs in exactly the environment we tested. The commands are at the top of
+[k8s/qaoa-job.yaml](k8s/qaoa-job.yaml).
+
+The 6-qubit tuning ran on the cluster in 13 minutes and gave the same results as a local
+run. One honest detail: the files were not bit-identical. Several ramp sizes lead the
+optimizer to the same final angles with energies equal to 4 decimals, so tiny rounding
+differences between Windows and Linux decide which one is listed as "chosen". The angles,
+P(feas) and P(opt) agree (p=4 within 0.15 percentage points). From here on the container run
+is our reference.
+
 ---
 
 ## Project log
@@ -128,6 +144,8 @@ python run_stage3_sweep.py       # size sweep + chart, ~15 min
 - **Dec 1**: Found that the mixer angle β must be negative in our circuit convention; with β > 0 the ramp anneals towards the *worst* state.
 - **Dec 1**: 6-qubit tuning: P(opt) up to 20% at p=4 (13× random).
 - **Dec 1**: Size sweep 6–12 qubits at p=2: lead over random grows from 5.6× to 30×, P(opt) still decays exponentially.
+- **Dec 10**: Code packed into a Docker image; GitLab CI builds it, tests it inside, and pushes it to the registry.
+- **Dec 14**: First Kubernetes Job (minikube): 6-qubit tuning in 13 min, same results as local up to rounding. Needed a numeric user id so Kubernetes can verify the container is not root.
 
 ---
 
