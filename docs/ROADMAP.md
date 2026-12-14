@@ -64,11 +64,15 @@ initialisation experiment is **not** part of Stage 3. It is an add-on after
 
 ---
 
-## Day 3 — Analysis and reporting  →
+## Day 3 — Analysis and reporting  ✓
 
 | Item | Description | Status |
 |---|---|---|
 | 4.1 | Fetch hardware results from IBM Quantum (`run_stage3_hardware.py --fetch`) | ✓ |
-| 4.2 | Compare to classical optimum, simulator, and random baseline | ○ |
-| 5.1 | Comparison plots (simulator vs hardware vs random vs classical) | ○ |
-| 5.2 | Honest README summary: state what QAOA achieved and what it did not | ○ |
+| 4.2 | Compare to classical optimum, simulator, and random baseline (DECISIONS.md, 2026-12-14) | ✓ |
+| 5.1 | Comparison plots (simulator vs hardware vs random vs classical): `docs/figures/stage3_comparison.png` | ✓ |
+| 5.2 | Honest README summary: state what QAOA achieved and what it did not | ✓ |
+
+**Project complete 2026-12-14.** Optional follow-ups (constraint-preserving mixer, CVaR
+objective, error mitigation) were not done; each would be a new, separately registered
+experiment.
