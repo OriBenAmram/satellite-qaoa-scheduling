@@ -1,0 +1,83 @@
+# Kubernetes Job for the QAOA run (roadmap item 3.4).
+#
+# Kubernetes runs containers on a cluster of machines. Here the "cluster" is
+# minikube: a one-machine Kubernetes on this laptop.
+#
+# A JOB is the Kubernetes object for "run this container until it finishes,
+# then stop" (unlike a web server, which should run forever). That fits a
+# QAOA run: start, compute, save results, exit.
+#
+# This Job runs the 6-qubit simulator tuning (run_stage3_tuning.py) inside
+# the same image that CI tests (Dockerfile, item 3.2). Simulator first: we
+# prove the cluster setup works before anything touches real hardware (3.6).
+#
+# How to run (PowerShell or bash, from the project folder):
+#
+#   minikube start
+#   minikube image build -t satellite-qaoa:local .     # build the image inside minikube
+#   # in a SECOND terminal, keep it open while the Job runs:
+#   minikube mount ./results:/mnt/qaoa-results --uid=1000 --gid=1000
+#   kubectl apply -f k8s/qaoa-job.yaml                  # submit the Job
+#   kubectl get jobs                                    # COMPLETIONS 1/1 = finished
+#   kubectl logs -f job/qaoa-stage3-tuning              # watch the output live
+#   kubectl delete job qaoa-stage3-tuning               # clean up before re-running
+#
+# No secrets in this file. When the hardware run (3.6b) needs the IBM Quantum
+# token, it will come from a Kubernetes Secret, never written here.
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: qaoa-stage3-tuning
+  labels:
+    app: satellite-qaoa
+spec:
+  # No automatic retries: if the run fails, it fails once and we look at why.
+  # One submission = one run. This matters later, when the hardware run must
+  # happen exactly once.
+  backoffLimit: 0
+  # Safety timeout: stop the Job if it runs longer than 30 minutes.
+  activeDeadlineSeconds: 1800
+
+  # The "template" describes the Pod: the group of containers the Job starts.
+  template:
+    metadata:
+      labels:
+        app: satellite-qaoa
+    spec:
+      restartPolicy: Never           # a finished or failed container is not restarted
+      securityContext:
+        runAsNonRoot: true           # the image runs as the non-root user "qaoa" (uid 1000)
+
+      containers:
+        - name: qaoa
+          image: satellite-qaoa:local
+          # "Never" = use the image already inside minikube, never download one.
+          # (We built it locally with "minikube image build", so no registry login.)
+          imagePullPolicy: Never
+          # Replace the image's default command (the test suite) with the QAOA run.
+          command: ["python", "run_stage3_tuning.py"]
+
+          # How much of the machine the container may use. A 6-qubit statevector
+          # has only 64 amplitudes, so this is far more than enough.
+          resources:
+            requests:                # guaranteed minimum
+              cpu: "1"
+              memory: 1Gi
+            limits:                  # hard maximum
+              cpu: "2"
+              memory: 2Gi
+
+          # The script writes results/stage3_tuning.json. Mount a folder from
+          # the minikube machine there, so the file survives after the
+          # container stops. "minikube mount" links that folder to ./results
+          # on the laptop.
+          volumeMounts:
+            - name: results
+              mountPath: /app/results
+
+      volumes:
+        - name: results
+          hostPath:
+            path: /mnt/qaoa-results
+            type: DirectoryOrCreate
