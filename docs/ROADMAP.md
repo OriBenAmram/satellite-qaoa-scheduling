@@ -42,7 +42,7 @@ Quantum gates, Pauli operators, QUBO formulation, Qiskit primitives overview.
 
 ---
 
-## Day 2, Stage 3 — Hardware-sized instance, infrastructure, hardware run  →
+## Day 2, Stage 3 — Hardware-sized instance, infrastructure, hardware run  ✓
 
 | Item | Description | Status |
 |---|---|---|
@@ -52,7 +52,7 @@ Quantum gates, Pauli operators, QUBO formulation, Qiskit primitives overview.
 | 3.4 | Kubernetes Job spec for the QAOA run; ran the 6-qubit tuning on minikube (13 min, same results as local up to rounding) | ✓ |
 | 3.5 | IBM Quantum API key as a protected CI variable (after key rotation); `main` protected and made the default branch | ✓ |
 | 3.6a | Noisy rehearsal: transpile (optimization_level=3) + fake IBM backend, p ∈ {1,2}, 4000 shots; choose p. FakeFez: P(opt) 6.9% / 7.5% vs 1.6% random → **p=2 on ibm_fez** | ✓ |
-| 3.6b | **One** hardware run (6 qubits, chosen p, ~4000 shots); success = clearly above random (1/64), pre-registered | ○ |
+| 3.6b | **One** hardware run (6 qubits, chosen p, ~4000 shots); success = clearly above random (1/64), pre-registered. ibm_fez, p=2: P(opt) 3.75% [3.05, 4.60] → **passed** | ✓ |
 
 **Changed 2026-12-01:** the old 3.1 (classical benchmark for 15–20 qubits) is
 replaced by the size sweep in 3.1. The 12-qubit Stage 2 result stays the main
@@ -64,11 +64,11 @@ initialisation experiment is **not** part of Stage 3. It is an add-on after
 
 ---
 
-## Day 3 — Analysis and reporting  ○
+## Day 3 — Analysis and reporting  →
 
 | Item | Description | Status |
 |---|---|---|
-| 4.1 | Fetch hardware results from IBM Quantum | ○ |
+| 4.1 | Fetch hardware results from IBM Quantum (`run_stage3_hardware.py --fetch`) | ✓ |
 | 4.2 | Compare to classical optimum, simulator, and random baseline | ○ |
 | 5.1 | Comparison plots (simulator vs hardware vs random vs classical) | ○ |
 | 5.2 | Honest README summary: state what QAOA achieved and what it did not | ○ |
