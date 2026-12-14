@@ -309,3 +309,62 @@ The physical qubits are whatever the transpiler picks against ibm_fez's
 calibration on the day; the rehearsal picked [123, 136, 141, 142, 143, 144]
 on the snapshot. Whatever the result, it is reported next to the exact
 and noisy-simulator values above.
+
+---
+
+## 2026-12-14 — Hardware result (3.6b): passes the pre-registered test, at half the simulated advantage
+
+### The run
+
+Exactly as fixed above, with one job: `dcg0b5dorb1c738vupp0` on ibm_fez, submitted
+15:04 UTC and done within about a minute. Against the live calibration the circuit
+transpiled to the same 72 CZ, depth 185, on the same qubits [123, 136, 141, 142, 143, 144]
+as the rehearsal. No error mitigation. (`run_stage3_hardware.py --fetch`)
+
+### Numbers  (seed=42, 6 qubits, p=2, 4000 shots)
+
+| | Hardware | 99% Wilson CI | Noisy sim (FakeFez) | Exact | Random |
+|---|---|---|---|---|---|
+| P(opt) | 3.75% (150) | [3.05, 4.60]% | 7.45% | 9.07% | 1.56% |
+| P(feas) | 81.5% (3261) | [79.9, 83.1]% | 83.5% | 95.3% | 17.2% |
+
+**Pre-registered test: passed.** The lower bound of P(opt), 3.05%, is above 1/64 = 1.56%.
+P(feas) passes the same test against 11/64.
+
+### Where the probability went
+
+| Schedule (qubit 0 on the right) | Reward | Hardware | Exact |
+|---|---|---|---|
+| 000001 | 9 | 27.1% | 21.0% |
+| 000000 | 0 | 14.5% | 16.9% |
+| 100001 | 14 | 10.7% | 7.3% |
+| 000101 (optimum) | 17 | 3.75% | 9.07% |
+
+### Interpretation
+
+1. **The pipeline works on a real chip and beats random**, by the rule fixed in
+   advance: P(opt) is about 2.4× random, P(feas) about 4.7×.
+2. **The noisy simulator overestimated P(opt) by about 2×** (7.45% vs 3.75%), but
+   predicted P(feas) well (83.5% vs 81.5%). Most shots are still valid schedules; the
+   optimum lost weight mainly to other valid, lower-reward schedules.
+3. **Checked and rejected: "qubits relax towards 0".** That would favour schedules
+   with fewer 1s. The hardware has *more* 1s on average (1.44 vs 1.21 exact).
+4. **Not plain depolarizing noise either.** Mixing the exact state with uniform noise
+   strongly enough to explain that shift in 1s would still leave P(opt) near 8%.
+5. **Hypothesis, not tested:** systematic (coherent) errors that the fake backend's
+   calibration snapshot does not model, such as crosstalk, small rotation-angle errors,
+   or error rates that changed since the snapshot. Such errors move probability
+   between schedules instead of only flattening the distribution.
+
+### What this does and does not show
+
+It shows that the full chain (QUBO → Hamiltonian → tuned QAOA → transpile → real
+device) produces a distribution clearly above random on a 6-qubit problem. It does not
+show any advantage: the problem is solved exactly and instantly by dynamic programming.
+The 12-qubit Stage 2 result (QAOA at most slightly better than random) remains the
+main finding.
+
+### Not done (on purpose)
+
+- No second hardware job, no error mitigation re-run, no other p: the pre-registration
+  allowed one job. Any of these would be a new, separately registered experiment.
