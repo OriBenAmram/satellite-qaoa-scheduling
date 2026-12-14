@@ -253,3 +253,59 @@ already covers both signs.
 This is the same family of mistake as the Stage 2 cost-sign bug (negating
 the cost function, which made QAOA seek the worst state). Lesson recorded:
 check every sign against a case where the right answer is known.
+
+---
+
+## 2026-12-14 — Noisy rehearsal (3.6a) and the hardware choice, fixed before the run
+
+### Setup
+
+- **Device:** ibm_fez (Heron r2, 156 qubits), chosen from the three devices
+  on our plan (fez, kingston, marrakesh) **before** any rehearsal result.
+  The rehearsal uses `FakeFez`, a simulator with ibm_fez's wiring and a
+  snapshot of its error rates (median CZ error 0.39%, readout error 0.76%).
+- **Angles:** the seed=42 candidates from the 3.1 tuning, taken from the
+  container (Kubernetes) run in `results/stage3_tuning.json`, the reference
+  since 3.4. They give the same P(opt) as the local run.
+- Transpiled with optimization_level=3, seed_transpiler=1234; 4000 shots,
+  seed_simulator=1234 (`run_stage3_noisy.py`, ~25 s, reproducible).
+
+### Numbers  (seed=42, 6 qubits, random: P(opt) = 1/64 = 1.56%, P(feas) = 17.2%)
+
+| | p=1 | p=2 |
+|---|---|---|
+| Two-qubit gates, before → after transpiling | 22 → 32 CZ | 44 → 72 CZ |
+| Transpiled depth | 94 | 185 |
+| P(opt), exact | 6.97% | 9.07% |
+| P(opt), noisy (hits / 4000) | 6.85% (274) | 7.45% (298) |
+| 99% Wilson interval | [5.89, 7.95]% | [6.45, 8.59]% |
+| P(feas), exact → noisy | 79.0% → 74.4% | 95.3% → 83.5% |
+
+### Interpretation
+
+1. **Noise costs p=2 more than p=1.** p=1 keeps almost all of its exact
+   P(opt), while p=2 loses about a fifth. p=2 has more than twice as many
+   CZ gates, and every gate adds error.
+2. **p=2 still has the higher lower bound, but the intervals overlap.** The
+   rule settles the choice. It does not show that p=2 is better on the chip.
+3. **Both clear the success bar on the simulator**, with lower bounds about
+   4× random. Real hardware is usually worse than a calibration snapshot,
+   so this is not a prediction for 3.6b.
+
+### Decision: the hardware run (3.6b), fixed now
+
+| | |
+|---|---|
+| Device | ibm_fez |
+| Instance | time-window, 6 targets, seed = 42 (optimum reward 17, one optimal state) |
+| Depth | **p = 2** (higher lower 99% Wilson bound, as pre-registered) |
+| Angles [γ1, γ2, β1, β2] | [0.368517, 0.990030, −0.539587, −0.273542], Hamiltonian divided by 22.5 |
+| Transpile | optimization_level=3, seed_transpiler=1234 |
+| Shots | 4000, **one** job, no error mitigation |
+| Success | lower 99% Wilson bound of P(opt) > 1/64 = 1.56% |
+| Secondary | P(feas) against 11/64 = 17.2%, same test |
+
+The physical qubits are whatever the transpiler picks against ibm_fez's
+calibration on the day; the rehearsal picked [123, 136, 141, 142, 143, 144]
+on the snapshot. Whatever the result, it is reported next to the exact
+and noisy-simulator values above.
