@@ -50,7 +50,7 @@ Quantum gates, Pauli operators, QUBO formulation, Qiskit primitives overview.
 | 3.2 | Dockerfile (Python + Qiskit + OR-Tools, deterministic build); pinned requirements, `.dockerignore`; 102 tests pass in the container | ✓ |
 | 3.3 | Docker image build in CI (GitLab container registry); Docker-in-Docker, tests run inside the image before push, tagged `:<commit>` and `:latest` | ✓ |
 | 3.4 | Kubernetes Job spec for the QAOA run; ran the 6-qubit tuning on minikube (13 min, same results as local up to rounding) | ✓ |
-| 3.5 | IBM Quantum API key as a protected CI variable (after key rotation) | ○ |
+| 3.5 | IBM Quantum API key as a protected CI variable (after key rotation); `main` protected and made the default branch | ✓ |
 | 3.6a | Noisy rehearsal: transpile (optimization_level=3) + fake IBM backend, p ∈ {1,2}, 4000 shots; choose p | ○ |
 | 3.6b | **One** hardware run (6 qubits, chosen p, ~4000 shots); success = clearly above random (1/64), pre-registered | ○ |
 
