@@ -131,20 +131,8 @@ differences between Windows and Linux decide which one is listed as "chosen". Th
 P(feas) and P(opt) agree (p=4 within 0.15 percentage points). From here on the container run
 is our reference.
 
-### Secrets: where the IBM Quantum key lives
-
-Running on real IBM hardware needs an API key, which works like a password. It is **never**
-in the code, the image, or the git history. It lives in exactly three places:
-
-- **On a laptop:** a local `.env` file with `IBM_QUANTUM_TOKEN` and `IBM_QUANTUM_INSTANCE`.
-  Both `.gitignore` and `.dockerignore` exclude it, so it can't be committed or baked into
-  the image.
-- **In GitLab CI:** protected, masked variables with the same names. Only pipelines on
-  protected branches (`main`) receive them, and job logs show `[MASKED]` instead of the value.
-- **In Kubernetes (hardware run, step 3.6b):** a Kubernetes Secret created from `.env` on the
-  cluster, which the Job reads as environment variables.
-
-The key was rotated (a new one created, the old one deleted) before it was stored anywhere.
+The IBM Quantum key (`IBM_QUANTUM_TOKEN`, `IBM_QUANTUM_INSTANCE`) lives only in a local
+`.env` and in protected GitLab CI variables, never in the code or the image.
 
 ---
 
