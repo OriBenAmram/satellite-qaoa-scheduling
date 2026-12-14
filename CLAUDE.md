@@ -14,4 +14,6 @@ through a satellite scheduling problem solved with QAOA on IBM Quantum hardware.
 
 ## Current Stage
 
-**Stage 1** — QAOA on a tiny Max-Cut graph, simulator only.
+**Complete (2026-12-14).** All roadmap stages are done, including the one hardware run
+on ibm_fez (job `dcg0b5dorb1c738vupp0`, passed the pre-registered test). No further
+hardware runs: that job was the only one. See `docs/ROADMAP.md` and `docs/DECISIONS.md`.
