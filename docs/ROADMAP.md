@@ -58,10 +58,6 @@ Quantum gates, Pauli operators, QUBO formulation, Qiskit primitives overview.
 replaced by the size sweep in 3.1. The 12-qubit Stage 2 result stays the main
 finding; the 6-qubit instance exists because it is small enough for hardware.
 
-**Note:** The optional constraint-preserving mixer / feasible-state
-initialisation experiment is **not** part of Stage 3. It is an add-on after
-3.6 completes, only if time remains.
-
 ---
 
 ## Day 3 — Analysis and reporting  ✓
@@ -73,6 +69,4 @@ initialisation experiment is **not** part of Stage 3. It is an add-on after
 | 5.1 | Comparison plots (simulator vs hardware vs random vs classical): `docs/figures/stage3_comparison.png` | ✓ |
 | 5.2 | Honest README summary: state what QAOA achieved and what it did not | ✓ |
 
-**Project complete 2026-12-14.** Optional follow-ups (constraint-preserving mixer, CVaR
-objective, error mitigation) were not done; each would be a new, separately registered
-experiment.
+**Project complete 2026-12-14.**
